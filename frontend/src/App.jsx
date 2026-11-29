@@ -6,9 +6,10 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import OverviewPage from './pages/OverviewPage';
 import RoomsPage from './pages/RoomsPage';
+import SchedulePage from './pages/SchedulePage';
 import MyBookingsPage from './pages/MyBookingsPage';
 import ApprovalQueuePage from './pages/ApprovalQueuePage';
-import PlaceholderPage from './pages/PlaceholderPage';
+import UsersPage from './pages/UsersPage';
 
 export default function App() {
   return (
@@ -49,6 +50,15 @@ export default function App() {
           />
 
           <Route
+            path="/schedule"
+            element={
+              <ProtectedRoute allowedRoles={['STUDENT', 'STAFF', 'ADMIN']}>
+                <SchedulePage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
             path="/my-bookings"
             element={
               <ProtectedRoute allowedRoles={['STUDENT']}>
@@ -70,11 +80,7 @@ export default function App() {
             path="/users"
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
-                <PlaceholderPage
-                  title="User Management"
-                  phase="Phase 5"
-                  description="Manage academic user roles (Student, Staff, Admin) and account active status."
-                />
+                <UsersPage />
               </ProtectedRoute>
             }
           />

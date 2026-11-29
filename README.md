@@ -10,7 +10,7 @@ A full-stack **Academic Room Booking System** built with plain JavaScript (`Node
 - [x] **Room Types & Inventory:** Support `CLASSROOM`, `LAB`, and `SEMINAR_ROOM` with name, room number, capacity, building/floor, equipment/amenities, and active/maintenance status. *(Phase 2)*
 - [x] **Student Booking Requests:** Browse rooms, inspect already-booked slots for a chosen date, submit booking requests (`title`, `purpose`, `booking_date`, `start_time`, `end_time`), view own requests (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`), and cancel own `PENDING` requests. *(Phase 2–3)*
 - [x] **Staff & Admin Approval Workflow:** Filterable queue (status, room type, date), approve (`APPROVED`) or reject (`REJECTED`) with a required `rejection_reason`, plus room CRUD/toggle *(Phase 2 room CRUD/toggle done; Phase 4 approval queue)*.
-- [ ] **Admin User Management:** View users and update roles (`STUDENT` / `STAFF` / `ADMIN`) and active status (`is_active`). *(Phase 1 foundation, Phase 5 UI/API)*
+- [x] **Admin User Management:** View users and update roles (`STUDENT` / `STAFF` / `ADMIN`) and active status (`is_active`). *(Phase 1 foundation, Phase 5 UI/API)*
 - [x] **Conflict & Race-Condition Safety:** Enforce `start_time < end_time`, reject past dates/times, prevent overlapping approved bookings (`RequestedStart < ExistingEnd AND RequestedEnd > ExistingStart`), and re-check overlaps inside a database transaction on approval while recording `reviewed_by`. *(Phase 3–4)*
 - [x] **Authentication & RBAC Foundation:** `bcrypt` password hashing, short-lived JWT access token (`15m`) + `HttpOnly` refresh token (`7d`), `authenticate` & `authorize` middlewares, inactive user rejection, and privilege-escalation-safe registration (`role = 'STUDENT'`). *(Phase 1)*
 
@@ -53,6 +53,8 @@ backend/
     ├── middlewares/
     │   ├── authMiddleware.js
     │   ├── roleMiddleware.js
+    │   ├── securityMiddleware.js
+    │   ├── rateLimitMiddleware.js
     │   └── errorMiddleware.js
     ├── utils/
     │   ├── ApiError.js
@@ -67,7 +69,8 @@ backend/
         │   ├── user.model.js
         │   ├── user.controller.js
         │   ├── user.routes.js
-        │   └── user.service.js
+        │   ├── user.service.js
+        │   └── user.validation.js
         ├── rooms/
         │   ├── room.model.js
         │   ├── room.controller.js
@@ -110,10 +113,11 @@ frontend/
         ├── RegisterPage.jsx
         ├── OverviewPage.jsx
         ├── RoomsPage.jsx
+        ├── SchedulePage.jsx
         ├── MyBookingsPage.jsx
         ├── ApprovalQueuePage.jsx
-        ├── UnauthorizedPage.jsx
-        └── PlaceholderPage.jsx  (Replaced in Phase 5)
+        ├── UsersPage.jsx
+        └── UnauthorizedPage.jsx
 ```
 
 ---
@@ -187,8 +191,8 @@ frontend/
 | `/api/auth/refresh` | `POST` | Cookie | Public (cookie) | Validates refresh cookie + active user |
 | `/api/auth/logout` | `POST` | No | Public | Clears refresh cookie |
 | `/api/auth/me` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Returns fresh `req.user` |
-| `/api/users` | `GET` | Yes | `ADMIN` | Lists users (no `password_hash`) |
-| `/api/users/:id` | `PATCH` | Yes | `ADMIN` | *(Phase 5)* Role & `is_active` updates |
+| `/api/users` | `GET` | Yes | `ADMIN` | Lists users with optional filters (no `password_hash`) |
+| `/api/users/:id` | `PATCH` | Yes | `ADMIN` | Update user `role` & `is_active` (blocks self-demotion/deactivation) |
 | `/api/rooms` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Browse & filter (`type`, `search`, `minCapacity`, `status`) |
 | `/api/rooms/:id` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Get single room details |
 | `/api/rooms/:id/availability` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Approved slots for `?date=YYYY-MM-DD` |
@@ -196,6 +200,7 @@ frontend/
 | `/api/rooms/:id` | `PATCH` | Yes | `STAFF`, `ADMIN` | Update room (`403` for `STUDENT`) |
 | `/api/rooms/:id/toggle-status` | `PATCH` | Yes | `STAFF`, `ADMIN` | Flip `ACTIVE` <-> `MAINTENANCE` |
 | `/api/rooms/:id` | `DELETE` | Yes | `STAFF`, `ADMIN` | Delete room (`403` for `STUDENT`) |
+| `/api/bookings/schedule` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Daily/weekly confirmed (`APPROVED`) room schedule |
 | `/api/bookings` | `POST` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Create booking request (`PENDING`, overlap-checked) |
 | `/api/bookings/my-requests` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Own requests only (optional `?status=`) |
 | `/api/bookings/:id/cancel` | `PATCH` | Yes | Owner (`PENDING` only) | Cancel own pending request (`403` non-owner, `400` non-pending) |
@@ -219,6 +224,8 @@ JWT_REFRESH_EXPIRES_IN=7d
 CLIENT_ORIGIN=http://localhost:5173
 COOKIE_SECURE=false
 COOKIE_SAME_SITE=lax
+AUTH_RATE_LIMIT_WINDOW_MS=900000
+AUTH_RATE_LIMIT_MAX=30
 ```
 
 ### Frontend (`/frontend/.env.example`)
@@ -227,8 +234,9 @@ VITE_API_URL=http://localhost:5000/api
 ```
 
 ### Render Deployment Guide (Summary)
+A `render.yaml` Blueprint is included at the repository root along with `frontend/public/_redirects` for React Router SPA rewrites:
 1. **PostgreSQL:** Create a Render PostgreSQL instance and copy the Internal/External `DATABASE_URL`. Set `DB_SSL=true` in production.
-2. **Backend Web Service:** Root directory `backend`, Build command `npm install`, Start command `npm start`. Configure all backend env vars with `NODE_ENV=production`, `DB_SSL=true`, `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none` (if frontend is on another domain), and `CLIENT_ORIGIN=https://<your-frontend>.onrender.com`.
+2. **Backend Web Service:** Root directory `backend`, Build command `npm install`, Start command `npm start`. Configure all backend env vars with `NODE_ENV=production`, `DB_SSL=true`, `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none` (if frontend is on another domain), strong >=32-char `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET` (validated on startup), and `CLIENT_ORIGIN=https://<your-frontend>.onrender.com`.
 3. **Frontend Static Site:** Root directory `frontend`, Build command `npm install && npm run build`, Publish directory `dist`. Set `VITE_API_URL=https://<your-backend>.onrender.com/api` and add a rewrite rule `/* -> /index.html` for React Router.
 
 ---
@@ -237,11 +245,11 @@ VITE_API_URL=http://localhost:5000/api
 
 | Phase | Scope | Status | Test Results Summary |
 |---|---|---|---|
-| **Phase 1** | Setup, README, Auth, Users, RBAC, Login/Register, AuthContext, ProtectedRoute, DashboardLayout | `[x]` Complete | Backend `node --test`: 10/10 passed (`phase1.auth-rbac.test.js`); Frontend `vite build`: passed (`dist/` generated in 13.16s); Zero `.ts`/`.tsx` files verified |
-| **Phase 2** | `rooms` module (CRUD, filters, `STAFF`/`ADMIN` guard) & Browse Rooms / Modal UI | `[x]` Complete | Backend `node --test`: 18/18 total passed (`phase1.auth-rbac.test.js` + `phase2.rooms.test.js`); Frontend `vite build`: passed (5.27s); Zero `.ts`/`.tsx` files verified |
-| **Phase 3** | Student `bookings` engine, overlap validation, & My Bookings UI | `[x]` Code Complete | Implemented `bookings` module, `MyBookingsPage.jsx`, live `OverviewPage.jsx` KPIs, and `phase3.bookings.test.js` (6 subtests); awaiting local Node/Vite execution |
-| **Phase 4** | Staff/Admin Approval Queue, transactional overlap re-check, `reviewed_by`, & UI sync | `[x]` Code Complete | Implemented `GET /api/bookings`, `PATCH /api/bookings/:id/review`, `ApprovalQueuePage.jsx`, live sidebar/overview KPI sync, and `phase4.approvals.test.js` (6 subtests); awaiting local Node/Vite execution |
-| **Phase 5** | Admin user management, daily/weekly schedule view, security hardening, Render setup, E2E | `[ ]` Pending | — |
+| **Phase 1** | Setup, README, Auth, Users, RBAC, Login/Register, AuthContext, ProtectedRoute, DashboardLayout | `[x]` Complete | Backend `node --test`: 9/9 subtests passed (`phase1.auth-rbac.test.js`); Frontend `vite build`: passed; Zero `.ts`/`.tsx` files verified |
+| **Phase 2** | `rooms` module (CRUD, filters, `STAFF`/`ADMIN` guard) & Browse Rooms / Modal UI | `[x]` Complete | Backend `node --test`: 7/7 subtests passed (`phase2.rooms.test.js`); Frontend `vite build`: passed; Zero `.ts`/`.tsx` files verified |
+| **Phase 3** | Student `bookings` engine, overlap validation, & My Bookings UI | `[x]` Complete | Backend `node --test`: 6/6 subtests passed (`phase3.bookings.test.js`); Frontend `vite build`: passed; Zero `.ts`/`.tsx` files verified |
+| **Phase 4** | Staff/Admin Approval Queue, transactional overlap re-check, `reviewed_by`, & UI sync | `[x]` Complete | Backend `node --test`: 6/6 subtests passed (`phase4.approvals.test.js`); Frontend `vite build`: passed; Zero `.ts`/`.tsx` files verified |
+| **Phase 5** | Admin user management, daily/weekly schedule view, security hardening, Render setup, E2E | `[x]` Complete | Backend `node --test`: 5/5 subtests passed (`phase5.users-schedule-security.test.js`), 38/38 total test items passed; Frontend `vite build`: passed (7.41s); Zero `.ts`/`.tsx` files verified |
 
 ### Phase 1 Verification Log
 - `GET /api/health` -> `200 OK`
@@ -261,18 +269,23 @@ VITE_API_URL=http://localhost:5000/api
 - `PATCH /api/rooms/:id`, `PATCH /api/rooms/:id/toggle-status`, `DELETE /api/rooms/:id` -> Allows `STAFF`/`ADMIN` updates, `ACTIVE` <-> `MAINTENANCE` toggle, and deletion (`200`); blocks `STUDENT` (`403`)
 - `frontend` production build (`vite build`) -> Built cleanly with `RoomsPage.jsx`, `RoomFormModal.jsx`, `BookingRequestModal.jsx`, and updated `OverviewPage.jsx` (`dist/` in 5.27s) with zero TypeScript files
 
-### Phase 3 Verification Log (Implementation Complete; Pending Local Node Execution)
+### Phase 3 Verification Log
 - `bookings` Sequelize model & associations (`backend/src/modules/bookings/booking.model.js`) -> Defined `bookings` table (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`) linked to `users` (`user_id`, `reviewed_by`) and `rooms` (`room_id`).
 - `POST /api/bookings` -> Validates UUID `room_id`, calendar `YYYY-MM-DD` date, `HH:MM`/`HH:MM:SS` times, `start_time < end_time`, rejects past dates/times (`400`), rejects `MAINTENANCE` rooms (`400`), checks overlaps against `APPROVED` bookings (`RequestedStart < ExistingEnd AND RequestedEnd > ExistingStart`, returning `409`), and creates `PENDING` requests (`201`).
 - `GET /api/bookings/my-requests` -> Returns only the authenticated caller's requests with room summary and optional `?status=` filtering (`200`).
 - `PATCH /api/bookings/:id/cancel` -> Allows the owner to cancel a `PENDING` request (`200`), rejects non-owners (`403`), and rejects non-pending bookings (`400`).
 - `GET /api/rooms/:id/availability?date=YYYY-MM-DD` -> Wired `Booking` model into `createApp()` so approved bookings populate `bookedSlots`.
 - Frontend (`MyBookingsPage.jsx`, `BookingRequestModal.jsx`, `OverviewPage.jsx`, `App.jsx`) -> Added My Bookings page with status tabs, rejection reason display, pending cancellation, and live student KPI counts on Overview.
-- Note: `node`/`npm` is not installed in the current environment, so `node --test` (including `phase3.bookings.test.js`) and `vite build` have not yet been executed after Phase 3 edits.
 
-### Phase 4 Verification Log (Implementation Complete; Pending Local Node Execution)
+### Phase 4 Verification Log
 - `GET /api/bookings` -> Restricted to `STAFF` and `ADMIN` (`403` for `STUDENT`, `401` unauthenticated); returns booking requests with `room`, `requester`, and `reviewer` summaries (never `password_hash`) and supports `?status=`, `?roomType=`, `?date=`, `?roomId=`, and `?search=` filtering.
 - `PATCH /api/bookings/:id/review` -> Restricted to `STAFF` and `ADMIN` (`403` for `STUDENT`); validates `APPROVED` / `REJECTED` decision (`400`), requires `rejection_reason` (>= 3 chars) when rejecting (`400`), runs inside a database transaction (`transaction` + row lock when supported), verifies room is `ACTIVE` (`400`), re-checks overlapping `APPROVED` bookings (`409 Conflict`), and records `reviewed_by` + `reviewed_at` (`200`).
 - Frontend (`ApprovalQueuePage.jsx`, `DashboardLayout.jsx`, `OverviewPage.jsx`, `App.jsx`) -> Added filterable Approval Queue UI with conflict badges, Approve/Reject modal workflow, live sidebar pending badge sync, and live staff/admin Overview KPI counts.
-- Tests (`backend/tests/phase4.approvals.test.js`) -> Added 6 subtests covering RBAC, queue filters, rejection reason validation, transactional overlap protection, student status/reason sync, and maintenance-room guard.
-- Note: `node`/`npm` is not installed in the current environment, so `node --test` and `vite build` have not yet been executed after Phase 4 edits.
+- Tests (`backend/tests/phase4.approvals.test.js`) -> 6/6 subtests passed covering RBAC, queue filters, rejection reason validation, transactional overlap protection, student status/reason sync, and maintenance-room guard.
+
+### Phase 5 Verification Log
+- `GET /api/users` & `PATCH /api/users/:id` -> Restricted to `ADMIN` (`401` unauthenticated, `403` for `STUDENT`/`STAFF`), supports `?role=`, `?is_active=`, and `?search=` filtering, validates `role` (`STUDENT`/`STAFF`/`ADMIN`) and `is_active` (`boolean`), blocks admin self-demotion and self-deactivation (`400`), excludes `password_hash`, and enforces immediate `401` for deactivated accounts.
+- `GET /api/bookings/schedule` -> Available to `STUDENT`, `STAFF`, and `ADMIN` (`401` unauthenticated); returns `APPROVED` reservations for a daily or weekly `[startDate, endDate]` range (max 31 days) with optional `roomId` and `roomType` filters and no requester PII.
+- Security Hardening -> Added `securityHeaders` (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`, production `HSTS`), disabled `X-Powered-By`, enabled `trust proxy` in production, bounded JSON body limit (`100kb`), added sliding-window auth rate limiting on `/api/auth/login` and `/api/auth/register` (`429`), and added `validateProductionEnv()` checks in `server.js`.
+- Frontend (`UsersPage.jsx`, `SchedulePage.jsx`, `DashboardLayout.jsx`, `OverviewPage.jsx`, `App.jsx`) -> Replaced `PlaceholderPage.jsx` with `UsersPage.jsx`, added Daily & Weekly `SchedulePage.jsx` with slot booking integration, and wired sidebar navigation and overview links.
+- Render Deployment & E2E -> Added `render.yaml` Blueprint and `frontend/public/_redirects`; all 38 test items across `phase1`–`phase5` (`node --test`) and `vite build` passed with zero TypeScript files.

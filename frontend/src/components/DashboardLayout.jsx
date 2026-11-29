@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Building2,
   CalendarCheck,
+  CalendarDays,
   ClipboardList,
   Users,
   LogOut,
@@ -21,6 +22,7 @@ function getNavItems(role, pendingCount = 0) {
     return [
       { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
       { label: 'Browse Rooms', to: '/rooms', icon: Building2 },
+      { label: 'Room Schedule', to: '/schedule', icon: CalendarDays },
       { label: 'My Bookings', to: '/my-bookings', icon: CalendarCheck },
     ];
   }
@@ -28,7 +30,8 @@ function getNavItems(role, pendingCount = 0) {
   if (role === 'STAFF') {
     return [
       { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
-      { label: 'Rooms & Schedule', to: '/rooms', icon: Building2 },
+      { label: 'Rooms & Inventory', to: '/rooms', icon: Building2 },
+      { label: 'Room Schedule', to: '/schedule', icon: CalendarDays },
       {
         label: 'Approval Queue',
         to: '/approvals',
@@ -40,7 +43,8 @@ function getNavItems(role, pendingCount = 0) {
 
   return [
     { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
-    { label: 'Rooms & Schedule', to: '/rooms', icon: Building2 },
+    { label: 'Rooms & Inventory', to: '/rooms', icon: Building2 },
+    { label: 'Room Schedule', to: '/schedule', icon: CalendarDays },
     {
       label: 'Approval Queue',
       to: '/approvals',

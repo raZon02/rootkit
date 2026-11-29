@@ -127,6 +127,7 @@ function validateReviewBookingInput(body = {}) {
 
 module.exports = {
   UUID_REGEX,
+  formatLocalDate,
   normalizeTime,
   isValidCalendarDate,
   validateCreateBookingInput,

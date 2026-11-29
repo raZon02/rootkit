@@ -121,6 +121,12 @@ export default function OverviewPage() {
               Browse Rooms
               <ArrowRight className="w-4 h-4" />
             </Link>
+            <Link
+              to="/schedule"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors"
+            >
+              Room Schedule
+            </Link>
             {user?.role === 'STUDENT' && (
               <Link
                 to="/my-bookings"
@@ -135,6 +141,14 @@ export default function OverviewPage() {
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors"
               >
                 Approval Queue
+              </Link>
+            )}
+            {user?.role === 'ADMIN' && (
+              <Link
+                to="/users"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors"
+              >
+                User Management
               </Link>
             )}
           </div>
@@ -170,11 +184,12 @@ export default function OverviewPage() {
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-900">
-                Phase 4 Staff &amp; Admin Approval Queue Active
+                Phase 5 Full Portal Active
               </h3>
               <p className="text-sm text-slate-600 mt-1">
-                Students can submit and track room requests, while staff and admins can filter the
-                approval queue, detect clashes, and approve or reject requests transactionally.
+                Students can inspect daily and weekly room schedules and submit bookings, staff and
+                admins can manage rooms and review approvals transactionally, and admins can manage
+                user roles and account access.
               </p>
             </div>
           </div>

@@ -47,6 +47,18 @@ function createBookingController(bookingService) {
     }
   }
 
+  async function listSchedule(req, res, next) {
+    try {
+      const schedule = await bookingService.listSchedule(req.query);
+      return res.status(200).json({
+        success: true,
+        data: schedule,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async function cancelBooking(req, res, next) {
     try {
       const booking = await bookingService.cancelBooking(req.params.id, req.user.id);
@@ -87,6 +99,7 @@ function createBookingController(bookingService) {
     createBooking,
     listMyBookings,
     listAllBookings,
+    listSchedule,
     cancelBooking,
     reviewBooking,
   };
