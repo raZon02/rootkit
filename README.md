@@ -9,9 +9,9 @@ A full-stack **Academic Room Booking System** built with plain JavaScript (`Node
 ### Core Functional Requirements
 - [x] **Room Types & Inventory:** Support `CLASSROOM`, `LAB`, and `SEMINAR_ROOM` with name, room number, capacity, building/floor, equipment/amenities, and active/maintenance status. *(Phase 2)*
 - [x] **Student Booking Requests:** Browse rooms, inspect already-booked slots for a chosen date, submit booking requests (`title`, `purpose`, `booking_date`, `start_time`, `end_time`), view own requests (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`), and cancel own `PENDING` requests. *(Phase 2–3)*
-- [ ] **Staff & Admin Approval Workflow:** Filterable queue (status, room type, date), approve (`APPROVED`) or reject (`REJECTED`) with a required `rejection_reason`, plus room CRUD/toggle *(Phase 2 room CRUD/toggle done; Phase 4 approval queue)*.
+- [x] **Staff & Admin Approval Workflow:** Filterable queue (status, room type, date), approve (`APPROVED`) or reject (`REJECTED`) with a required `rejection_reason`, plus room CRUD/toggle *(Phase 2 room CRUD/toggle done; Phase 4 approval queue)*.
 - [ ] **Admin User Management:** View users and update roles (`STUDENT` / `STAFF` / `ADMIN`) and active status (`is_active`). *(Phase 1 foundation, Phase 5 UI/API)*
-- [ ] **Conflict & Race-Condition Safety:** Enforce `start_time < end_time`, reject past dates/times, prevent overlapping approved bookings (`RequestedStart < ExistingEnd AND RequestedEnd > ExistingStart`), and re-check overlaps inside a database transaction on approval while recording `reviewed_by`. *(Phase 3 submission validation/overlap check done; Phase 4 transactional approval check)*
+- [x] **Conflict & Race-Condition Safety:** Enforce `start_time < end_time`, reject past dates/times, prevent overlapping approved bookings (`RequestedStart < ExistingEnd AND RequestedEnd > ExistingStart`), and re-check overlaps inside a database transaction on approval while recording `reviewed_by`. *(Phase 3–4)*
 - [x] **Authentication & RBAC Foundation:** `bcrypt` password hashing, short-lived JWT access token (`15m`) + `HttpOnly` refresh token (`7d`), `authenticate` & `authorize` middlewares, inactive user rejection, and privilege-escalation-safe registration (`role = 'STUDENT'`). *(Phase 1)*
 
 ### Non-Negotiable Stack Rules
@@ -111,8 +111,9 @@ frontend/
         ├── OverviewPage.jsx
         ├── RoomsPage.jsx
         ├── MyBookingsPage.jsx
+        ├── ApprovalQueuePage.jsx
         ├── UnauthorizedPage.jsx
-        └── PlaceholderPage.jsx  (Replaced in Phases 4-5)
+        └── PlaceholderPage.jsx  (Replaced in Phase 5)
 ```
 
 ---
@@ -198,8 +199,8 @@ frontend/
 | `/api/bookings` | `POST` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Create booking request (`PENDING`, overlap-checked) |
 | `/api/bookings/my-requests` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Own requests only (optional `?status=`) |
 | `/api/bookings/:id/cancel` | `PATCH` | Yes | Owner (`PENDING` only) | Cancel own pending request (`403` non-owner, `400` non-pending) |
-| `/api/bookings` | `GET` | Yes | `STAFF`, `ADMIN` | *(Phase 4)* View all requests |
-| `/api/bookings/:id/review` | `PATCH` | Yes | `STAFF`, `ADMIN` | *(Phase 4)* Approve/Reject in transaction |
+| `/api/bookings` | `GET` | Yes | `STAFF`, `ADMIN` | View all requests (`?status=`, `?roomType=`, `?date=`, `?search=`) |
+| `/api/bookings/:id/review` | `PATCH` | Yes | `STAFF`, `ADMIN` | Approve/Reject inside transaction with overlap re-check & `reviewed_by` |
 
 ---
 
@@ -239,7 +240,7 @@ VITE_API_URL=http://localhost:5000/api
 | **Phase 1** | Setup, README, Auth, Users, RBAC, Login/Register, AuthContext, ProtectedRoute, DashboardLayout | `[x]` Complete | Backend `node --test`: 10/10 passed (`phase1.auth-rbac.test.js`); Frontend `vite build`: passed (`dist/` generated in 13.16s); Zero `.ts`/`.tsx` files verified |
 | **Phase 2** | `rooms` module (CRUD, filters, `STAFF`/`ADMIN` guard) & Browse Rooms / Modal UI | `[x]` Complete | Backend `node --test`: 18/18 total passed (`phase1.auth-rbac.test.js` + `phase2.rooms.test.js`); Frontend `vite build`: passed (5.27s); Zero `.ts`/`.tsx` files verified |
 | **Phase 3** | Student `bookings` engine, overlap validation, & My Bookings UI | `[x]` Code Complete | Implemented `bookings` module, `MyBookingsPage.jsx`, live `OverviewPage.jsx` KPIs, and `phase3.bookings.test.js` (6 subtests); awaiting local Node/Vite execution |
-| **Phase 4** | Staff/Admin Approval Queue, transactional overlap re-check, `reviewed_by`, & UI sync | `[ ]` Pending | — |
+| **Phase 4** | Staff/Admin Approval Queue, transactional overlap re-check, `reviewed_by`, & UI sync | `[x]` Code Complete | Implemented `GET /api/bookings`, `PATCH /api/bookings/:id/review`, `ApprovalQueuePage.jsx`, live sidebar/overview KPI sync, and `phase4.approvals.test.js` (6 subtests); awaiting local Node/Vite execution |
 | **Phase 5** | Admin user management, daily/weekly schedule view, security hardening, Render setup, E2E | `[ ]` Pending | — |
 
 ### Phase 1 Verification Log
@@ -268,3 +269,10 @@ VITE_API_URL=http://localhost:5000/api
 - `GET /api/rooms/:id/availability?date=YYYY-MM-DD` -> Wired `Booking` model into `createApp()` so approved bookings populate `bookedSlots`.
 - Frontend (`MyBookingsPage.jsx`, `BookingRequestModal.jsx`, `OverviewPage.jsx`, `App.jsx`) -> Added My Bookings page with status tabs, rejection reason display, pending cancellation, and live student KPI counts on Overview.
 - Note: `node`/`npm` is not installed in the current environment, so `node --test` (including `phase3.bookings.test.js`) and `vite build` have not yet been executed after Phase 3 edits.
+
+### Phase 4 Verification Log (Implementation Complete; Pending Local Node Execution)
+- `GET /api/bookings` -> Restricted to `STAFF` and `ADMIN` (`403` for `STUDENT`, `401` unauthenticated); returns booking requests with `room`, `requester`, and `reviewer` summaries (never `password_hash`) and supports `?status=`, `?roomType=`, `?date=`, `?roomId=`, and `?search=` filtering.
+- `PATCH /api/bookings/:id/review` -> Restricted to `STAFF` and `ADMIN` (`403` for `STUDENT`); validates `APPROVED` / `REJECTED` decision (`400`), requires `rejection_reason` (>= 3 chars) when rejecting (`400`), runs inside a database transaction (`transaction` + row lock when supported), verifies room is `ACTIVE` (`400`), re-checks overlapping `APPROVED` bookings (`409 Conflict`), and records `reviewed_by` + `reviewed_at` (`200`).
+- Frontend (`ApprovalQueuePage.jsx`, `DashboardLayout.jsx`, `OverviewPage.jsx`, `App.jsx`) -> Added filterable Approval Queue UI with conflict badges, Approve/Reject modal workflow, live sidebar pending badge sync, and live staff/admin Overview KPI counts.
+- Tests (`backend/tests/phase4.approvals.test.js`) -> Added 6 subtests covering RBAC, queue filters, rejection reason validation, transactional overlap protection, student status/reason sync, and maintenance-room guard.
+- Note: `node`/`npm` is not installed in the current environment, so `node --test` and `vite build` have not yet been executed after Phase 4 edits.

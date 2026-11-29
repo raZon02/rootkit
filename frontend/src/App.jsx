@@ -7,6 +7,7 @@ import RegisterPage from './pages/RegisterPage';
 import OverviewPage from './pages/OverviewPage';
 import RoomsPage from './pages/RoomsPage';
 import MyBookingsPage from './pages/MyBookingsPage';
+import ApprovalQueuePage from './pages/ApprovalQueuePage';
 import PlaceholderPage from './pages/PlaceholderPage';
 
 export default function App() {
@@ -60,11 +61,7 @@ export default function App() {
             path="/approvals"
             element={
               <ProtectedRoute allowedRoles={['STAFF', 'ADMIN']}>
-                <PlaceholderPage
-                  title="Approval Queue"
-                  phase="Phase 4"
-                  description="Review incoming student room requests, inspect clashes, and approve or reject with reasons."
-                />
+                <ApprovalQueuePage />
               </ProtectedRoute>
             }
           />

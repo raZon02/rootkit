@@ -1,5 +1,8 @@
 const ApiError = require('../../utils/ApiError');
-const { validateCreateBookingInput } = require('./booking.validation');
+const {
+  validateCreateBookingInput,
+  validateReviewBookingInput,
+} = require('./booking.validation');
 
 function createBookingController(bookingService) {
   async function createBooking(req, res, next) {
@@ -32,6 +35,18 @@ function createBookingController(bookingService) {
     }
   }
 
+  async function listAllBookings(req, res, next) {
+    try {
+      const bookings = await bookingService.listAllBookings(req.query);
+      return res.status(200).json({
+        success: true,
+        data: { bookings },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async function cancelBooking(req, res, next) {
     try {
       const booking = await bookingService.cancelBooking(req.params.id, req.user.id);
@@ -45,10 +60,35 @@ function createBookingController(bookingService) {
     }
   }
 
+  async function reviewBooking(req, res, next) {
+    try {
+      const validation = validateReviewBookingInput(req.body);
+      if (!validation.isValid) {
+        throw new ApiError(400, 'Validation failed', validation.errors);
+      }
+
+      const booking = await bookingService.reviewBooking(
+        req.params.id,
+        req.user.id,
+        validation.data
+      );
+      const verb = booking.status === 'APPROVED' ? 'approved' : 'rejected';
+      return res.status(200).json({
+        success: true,
+        message: `Booking request ${verb} successfully`,
+        data: { booking },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   return {
     createBooking,
     listMyBookings,
+    listAllBookings,
     cancelBooking,
+    reviewBooking,
   };
 }
 

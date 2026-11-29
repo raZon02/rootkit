@@ -22,13 +22,19 @@ export default function OverviewPage() {
     closed: null,
   });
 
+  const isStudent = user?.role === 'STUDENT';
+  const isReviewer = user?.role === 'STAFF' || user?.role === 'ADMIN';
+
   useEffect(() => {
     let active = true;
     async function loadStats() {
       try {
         const roomsPromise = api.get('/rooms');
-        const bookingsPromise =
-          user?.role === 'STUDENT' ? api.get('/bookings/my-requests') : Promise.resolve(null);
+        const bookingsPromise = isStudent
+          ? api.get('/bookings/my-requests')
+          : isReviewer
+            ? api.get('/bookings')
+            : Promise.resolve(null);
 
         const [roomsRes, bookingsRes] = await Promise.all([roomsPromise, bookingsPromise]);
 
@@ -48,9 +54,7 @@ export default function OverviewPage() {
       } catch (_err) {
         if (active) {
           setRoomCount(0);
-          if (user?.role === 'STUDENT') {
-            setBookingStats({ pending: 0, approved: 0, closed: 0 });
-          }
+          setBookingStats({ pending: 0, approved: 0, closed: 0 });
         }
       }
     }
@@ -58,9 +62,7 @@ export default function OverviewPage() {
     return () => {
       active = false;
     };
-  }, [user?.role]);
-
-  const isStudent = user?.role === 'STUDENT';
+  }, [isStudent, isReviewer]);
 
   const kpis = [
     {
@@ -72,41 +74,32 @@ export default function OverviewPage() {
     },
     {
       label: 'Pending Requests',
-      value: isStudent
-        ? bookingStats.pending === null
-          ? '...'
-          : String(bookingStats.pending)
-        : '—',
-      helper: isStudent ? 'Awaiting staff/admin review' : 'Queue live in Phase 4',
+      value: bookingStats.pending === null ? '...' : String(bookingStats.pending),
+      helper: isStudent ? 'Awaiting staff/admin review' : 'Awaiting queue review',
       icon: Clock,
       color: 'text-amber-600 bg-amber-50',
     },
     {
       label: 'Approved Bookings',
-      value: isStudent
-        ? bookingStats.approved === null
-          ? '...'
-          : String(bookingStats.approved)
-        : '—',
-      helper: isStudent ? 'Confirmed room schedules' : 'Queue live in Phase 4',
+      value: bookingStats.approved === null ? '...' : String(bookingStats.approved),
+      helper: isStudent ? 'Confirmed room schedules' : 'Total confirmed bookings',
       icon: CheckCircle2,
       color: 'text-emerald-600 bg-emerald-50',
     },
     {
       label: 'Rejected / Cancelled',
-      value: isStudent
-        ? bookingStats.closed === null
-          ? '...'
-          : String(bookingStats.closed)
-        : '—',
-      helper: isStudent ? 'Closed booking requests' : 'Queue live in Phase 4',
+      value: bookingStats.closed === null ? '...' : String(bookingStats.closed),
+      helper: 'Closed booking requests',
       icon: XCircle,
       color: 'text-rose-600 bg-rose-50',
     },
   ];
 
   return (
-    <DashboardLayout title="Overview">
+    <DashboardLayout
+      title="Overview"
+      pendingCount={isReviewer ? bookingStats.pending ?? undefined : undefined}
+    >
       <div className="space-y-6">
         {/* Welcome banner */}
         <section className="bg-white border border-slate-200 rounded-xl shadow-xs p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -177,11 +170,11 @@ export default function OverviewPage() {
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-900">
-                Phase 3 Student Booking Requests &amp; My Bookings Active
+                Phase 4 Staff &amp; Admin Approval Queue Active
               </h3>
               <p className="text-sm text-slate-600 mt-1">
-                Submit room booking requests with overlap protection, inspect daily approved slots,
-                and track or cancel pending requests from My Bookings.
+                Students can submit and track room requests, while staff and admins can filter the
+                approval queue, detect clashes, and approve or reject requests transactionally.
               </p>
             </div>
           </div>

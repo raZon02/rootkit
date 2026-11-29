@@ -100,9 +100,35 @@ function validateCreateBookingInput(body = {}, now = new Date()) {
   };
 }
 
+function validateReviewBookingInput(body = {}) {
+  const errors = {};
+  const rawDecision = body.status ?? body.decision ?? '';
+  const status = typeof rawDecision === 'string' ? rawDecision.trim().toUpperCase() : '';
+  const rejectionReason =
+    typeof body.rejection_reason === 'string' ? body.rejection_reason.trim() : '';
+
+  if (status !== 'APPROVED' && status !== 'REJECTED') {
+    errors.status = 'Decision status must be APPROVED or REJECTED';
+  }
+
+  if (status === 'REJECTED' && rejectionReason.length < 3) {
+    errors.rejection_reason = 'Rejection reason is required (at least 3 characters)';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+    data: {
+      status,
+      rejection_reason: status === 'REJECTED' ? rejectionReason : null,
+    },
+  };
+}
+
 module.exports = {
   UUID_REGEX,
   normalizeTime,
   isValidCalendarDate,
   validateCreateBookingInput,
+  validateReviewBookingInput,
 };

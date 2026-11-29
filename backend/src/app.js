@@ -32,7 +32,7 @@ function createApp({ userModel = User, roomModel = Room, bookingModel = Booking 
   const authService = createAuthService(userModel);
   const userService = createUserService(userModel);
   const roomService = createRoomService(roomModel, bookingModel);
-  const bookingService = createBookingService(bookingModel, roomModel);
+  const bookingService = createBookingService(bookingModel, roomModel, userModel);
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -12,6 +12,7 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { RoleBadge } from './StatusBadge';
 
@@ -50,13 +51,37 @@ function getNavItems(role, pendingCount = 0) {
   ];
 }
 
-export default function DashboardLayout({ title, pendingCount = 0, children }) {
+export default function DashboardLayout({ title, pendingCount, children }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [fetchedPendingCount, setFetchedPendingCount] = useState(0);
 
-  const navItems = getNavItems(user?.role, pendingCount);
+  const isReviewer = user?.role === 'STAFF' || user?.role === 'ADMIN';
+
+  useEffect(() => {
+    if (!isReviewer || typeof pendingCount === 'number') return;
+    let active = true;
+    async function loadPendingCount() {
+      try {
+        const res = await api.get('/bookings?status=PENDING');
+        if (active) {
+          setFetchedPendingCount((res.data.data.bookings || []).length);
+        }
+      } catch (_err) {
+        // Keep current count if background badge fetch fails
+      }
+    }
+    loadPendingCount();
+    return () => {
+      active = false;
+    };
+  }, [isReviewer, pendingCount, location.pathname]);
+
+  const effectivePendingCount =
+    typeof pendingCount === 'number' ? pendingCount : fetchedPendingCount;
+  const navItems = getNavItems(user?.role, effectivePendingCount);
 
   async function handleLogout() {
     await logout();
