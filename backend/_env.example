@@ -1,0 +1,11 @@
+NODE_ENV=development
+PORT=5000
+DATABASE_URL=postgresql://rootkit_user:<NEW_PASSWORD>@<EXTERNAL_HOST>/rootkit?sslmode=require
+DB_SSL=false
+JWT_ACCESS_SECRET=dev_access_secret_change_in_production_min_32_chars
+JWT_REFRESH_SECRET=dev_refresh_secret_change_in_production_min_32_chars
+JWT_ACCESS_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=7d
+CLIENT_ORIGIN=http://localhost:5173
+COOKIE_SECURE=false
+COOKIE_SAME_SITE=lax
