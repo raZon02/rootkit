@@ -5,7 +5,18 @@ import api from '../api/axios';
 import { RoomTypeBadge } from './StatusBadge';
 
 function getTodayDate() {
-  return new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getCurrentTimeHHMM() {
+  const now = new Date();
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
 }
 
 export default function BookingRequestModal({ isOpen, room, initialDate, onClose, onBooked }) {
@@ -72,6 +83,8 @@ export default function BookingRequestModal({ isOpen, room, initialDate, onClose
 
     if (!form.start_time) {
       nextErrors.start_time = 'Start time is required';
+    } else if (form.booking_date === today && form.start_time <= getCurrentTimeHHMM()) {
+      nextErrors.start_time = 'Start time cannot be in the past';
     }
     if (!form.end_time) {
       nextErrors.end_time = 'End time is required';
@@ -108,12 +121,8 @@ export default function BookingRequestModal({ isOpen, room, initialDate, onClose
       if (onBooked) onBooked();
       onClose();
     } catch (err) {
-      if (err.response?.status === 404) {
-        toast.error('Booking submission API will be activated in Phase 3.');
-      } else {
-        const msg = err.response?.data?.message || 'Unable to submit booking request';
-        toast.error(msg);
-      }
+      const msg = err.response?.data?.message || 'Unable to submit booking request';
+      toast.error(msg);
       if (err.response?.data?.errors) {
         setErrors(err.response.data.errors);
       }

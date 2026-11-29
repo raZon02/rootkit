@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import OverviewPage from './pages/OverviewPage';
 import RoomsPage from './pages/RoomsPage';
+import MyBookingsPage from './pages/MyBookingsPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 
 export default function App() {
@@ -50,11 +51,7 @@ export default function App() {
             path="/my-bookings"
             element={
               <ProtectedRoute allowedRoles={['STUDENT']}>
-                <PlaceholderPage
-                  title="My Bookings"
-                  phase="Phase 3"
-                  description="Track your pending, approved, rejected, and cancelled room booking requests."
-                />
+                <MyBookingsPage />
               </ProtectedRoute>
             }
           />

@@ -3,6 +3,7 @@ const ApiError = require('../../utils/ApiError');
 const { Room, ROOM_TYPES, ROOM_STATUSES } = require('./room.model');
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function createRoomService(RoomModel = Room, BookingModel = null) {
   async function listRooms(filters = {}) {
@@ -42,6 +43,9 @@ function createRoomService(RoomModel = Room, BookingModel = null) {
   }
 
   async function getRoomById(id) {
+    if (!UUID_REGEX.test(String(id || ''))) {
+      throw new ApiError(404, 'Room not found');
+    }
     const room = await RoomModel.findByPk(id);
     if (!room) {
       throw new ApiError(404, 'Room not found');

@@ -16,24 +16,51 @@ import { RoleBadge } from '../components/StatusBadge';
 export default function OverviewPage() {
   const { user } = useAuth();
   const [roomCount, setRoomCount] = useState(null);
+  const [bookingStats, setBookingStats] = useState({
+    pending: null,
+    approved: null,
+    closed: null,
+  });
 
   useEffect(() => {
     let active = true;
     async function loadStats() {
       try {
-        const res = await api.get('/rooms');
-        if (active) {
-          setRoomCount((res.data.data.rooms || []).length);
+        const roomsPromise = api.get('/rooms');
+        const bookingsPromise =
+          user?.role === 'STUDENT' ? api.get('/bookings/my-requests') : Promise.resolve(null);
+
+        const [roomsRes, bookingsRes] = await Promise.all([roomsPromise, bookingsPromise]);
+
+        if (!active) return;
+        setRoomCount((roomsRes.data.data.rooms || []).length);
+
+        if (bookingsRes) {
+          const items = bookingsRes.data.data.bookings || [];
+          setBookingStats({
+            pending: items.filter((b) => b.status === 'PENDING').length,
+            approved: items.filter((b) => b.status === 'APPROVED').length,
+            closed: items.filter(
+              (b) => b.status === 'REJECTED' || b.status === 'CANCELLED'
+            ).length,
+          });
         }
       } catch (_err) {
-        if (active) setRoomCount(0);
+        if (active) {
+          setRoomCount(0);
+          if (user?.role === 'STUDENT') {
+            setBookingStats({ pending: 0, approved: 0, closed: 0 });
+          }
+        }
       }
     }
     loadStats();
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.role]);
+
+  const isStudent = user?.role === 'STUDENT';
 
   const kpis = [
     {
@@ -45,22 +72,34 @@ export default function OverviewPage() {
     },
     {
       label: 'Pending Requests',
-      value: '—',
-      helper: 'Live in Phase 3–4',
+      value: isStudent
+        ? bookingStats.pending === null
+          ? '...'
+          : String(bookingStats.pending)
+        : '—',
+      helper: isStudent ? 'Awaiting staff/admin review' : 'Queue live in Phase 4',
       icon: Clock,
       color: 'text-amber-600 bg-amber-50',
     },
     {
       label: 'Approved Bookings',
-      value: '—',
-      helper: 'Live in Phase 3–4',
+      value: isStudent
+        ? bookingStats.approved === null
+          ? '...'
+          : String(bookingStats.approved)
+        : '—',
+      helper: isStudent ? 'Confirmed room schedules' : 'Queue live in Phase 4',
       icon: CheckCircle2,
       color: 'text-emerald-600 bg-emerald-50',
     },
     {
       label: 'Rejected / Cancelled',
-      value: '—',
-      helper: 'Live in Phase 3–4',
+      value: isStudent
+        ? bookingStats.closed === null
+          ? '...'
+          : String(bookingStats.closed)
+        : '—',
+      helper: isStudent ? 'Closed booking requests' : 'Queue live in Phase 4',
       icon: XCircle,
       color: 'text-rose-600 bg-rose-50',
     },
@@ -138,11 +177,11 @@ export default function OverviewPage() {
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-900">
-                Phase 2 Room Inventory &amp; Schedule Explorer Active
+                Phase 3 Student Booking Requests &amp; My Bookings Active
               </h3>
               <p className="text-sm text-slate-600 mt-1">
-                Browse classrooms, labs, and seminar rooms with live filters, manage room status as
-                staff/admin, and inspect daily slot availability from the Rooms view.
+                Submit room booking requests with overlap protection, inspect daily approved slots,
+                and track or cancel pending requests from My Bookings.
               </p>
             </div>
           </div>

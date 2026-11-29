@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  Building2,
+  XCircle,
+  Loader2,
+  AlertCircle,
+  Plus,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import api from '../api/axios';
+import DashboardLayout from '../components/DashboardLayout';
+import { RoomTypeBadge, StatusBadge } from '../components/StatusBadge';
+
+const STATUS_TABS = [
+  { label: 'All Requests', value: '' },
+  { label: 'Pending', value: 'PENDING' },
+  { label: 'Approved', value: 'APPROVED' },
+  { label: 'Rejected', value: 'REJECTED' },
+  { label: 'Cancelled', value: 'CANCELLED' },
+];
+
+export default function MyBookingsPage() {
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [cancellingId, setCancellingId] = useState(null);
+
+  const fetchMyBookings = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get('/bookings/my-requests');
+      setBookings(res.data.data.bookings || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load your bookings');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMyBookings();
+  }, [fetchMyBookings]);
+
+  const counts = useMemo(() => {
+    const summary = {
+      ALL: bookings.length,
+      PENDING: 0,
+      APPROVED: 0,
+      REJECTED: 0,
+      CANCELLED: 0,
+    };
+    for (const item of bookings) {
+      if (summary[item.status] !== undefined) {
+        summary[item.status] += 1;
+      }
+    }
+    return summary;
+  }, [bookings]);
+
+  const filteredBookings = useMemo(() => {
+    if (!statusFilter) return bookings;
+    return bookings.filter((b) => b.status === statusFilter);
+  }, [bookings, statusFilter]);
+
+  async function handleCancelBooking(booking) {
+    if (!window.confirm(`Cancel your booking request "${booking.title}"?`)) return;
+    setCancellingId(booking.id);
+    try {
+      const res = await api.patch(`/bookings/${booking.id}/cancel`);
+      const updated = res.data.data.booking;
+      setBookings((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      toast.success('Booking request cancelled');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to cancel booking request');
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
+  return (
+    <DashboardLayout title="My Bookings">
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">My Booking Requests</h2>
+            <p className="text-sm text-slate-600">
+              Track approval status, view rejection feedback, or cancel pending requests.
+            </p>
+          </div>
+          <Link
+            to="/rooms"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-xs transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            New Booking Request
+          </Link>
+        </div>
+
+        {/* Status Filter Tabs */}
+        <section className="bg-white border border-slate-200 rounded-xl shadow-xs p-3 flex flex-wrap gap-2">
+          {STATUS_TABS.map((tab) => {
+            const count = tab.value ? counts[tab.value] : counts.ALL;
+            const isActive = statusFilter === tab.value;
+            return (
+              <button
+                key={tab.label}
+                type="button"
+                onClick={() => setStatusFilter(tab.value)}
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+                  isActive
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-xs font-semibold ${
+                    isActive ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </section>
+
+        {/* Booking List */}
+        {loading ? (
+          <div className="space-y-4">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="bg-white border border-slate-200 rounded-xl p-5 space-y-3 animate-pulse"
+              >
+                <div className="h-5 w-1/3 bg-slate-200 rounded" />
+                <div className="h-4 w-1/2 bg-slate-100 rounded" />
+                <div className="h-12 bg-slate-100 rounded" />
+              </div>
+            ))}
+          </div>
+        ) : filteredBookings.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-12 text-center">
+            <div className="mx-auto w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mb-3">
+              <Building2 className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-semibold text-slate-900">
+              {statusFilter ? 'No matching booking requests' : 'No booking requests yet'}
+            </h3>
+            <p className="text-sm text-slate-500 mt-1 mb-5">
+              {statusFilter
+                ? 'Try selecting a different status tab to view your other requests.'
+                : 'Browse classrooms, labs, and seminar rooms to submit your first request.'}
+            </p>
+            {statusFilter ? (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('')}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Show All Requests
+              </button>
+            ) : (
+              <Link
+                to="/rooms"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
+              >
+                Browse Rooms
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredBookings.map((booking) => {
+              const isCancelling = cancellingId === booking.id;
+              const isPending = booking.status === 'PENDING';
+              const room = booking.room;
+
+              return (
+                <article
+                  key={booking.id}
+                  className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 flex flex-col gap-4"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status={booking.status} />
+                        {room && <RoomTypeBadge type={room.type} />}
+                        {room && (
+                          <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wide">
+                            {room.room_number} · {room.name}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-base font-bold text-slate-900">{booking.title}</h3>
+                      <p className="text-sm text-slate-600">{booking.purpose}</p>
+                    </div>
+
+                    {isPending && (
+                      <button
+                        type="button"
+                        disabled={isCancelling}
+                        onClick={() => handleCancelBooking(booking)}
+                        className="self-start inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 transition-colors shrink-0"
+                      >
+                        {isCancelling ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <XCircle className="w-3.5 h-3.5" />
+                        )}
+                        Cancel Request
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-600 pt-3 border-t border-slate-100">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      {booking.booking_date}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      {String(booking.start_time).slice(0, 5)} –{' '}
+                      {String(booking.end_time).slice(0, 5)}
+                    </span>
+                    {room && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                        {room.building}, {room.floor}
+                      </span>
+                    )}
+                  </div>
+
+                  {booking.status === 'REJECTED' && booking.rejection_reason && (
+                    <div className="rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-800">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                      <div>
+                        <span className="font-semibold">Rejection Reason: </span>
+                        {booking.rejection_reason}
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </DashboardLayout>
+  );
+}
