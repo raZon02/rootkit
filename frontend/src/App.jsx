@@ -8,6 +8,7 @@ import OverviewPage from './pages/OverviewPage';
 import RoomsPage from './pages/RoomsPage';
 import MyBookingsPage from './pages/MyBookingsPage';
 import ApprovalQueuePage from './pages/ApprovalQueuePage';
+import AnalyticsPage from './pages/AnalyticsPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 
 export default function App() {
@@ -19,10 +20,11 @@ export default function App() {
           toastOptions={{
             duration: 3500,
             style: {
-              borderRadius: '10px',
-              background: '#0f172a',
+              borderRadius: '12px',
+              background: '#0b1120',
               color: '#f8fafc',
-              fontSize: '14px',
+              fontSize: '13px',
+              border: '1px solid rgba(255,255,255,0.1)',
             },
           }}
         />
@@ -67,13 +69,22 @@ export default function App() {
           />
 
           <Route
+            path="/analytics"
+            element={
+              <ProtectedRoute allowedRoles={['STAFF', 'ADMIN']}>
+                <AnalyticsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
             path="/users"
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
                 <PlaceholderPage
-                  title="User Management"
-                  phase="Phase 5"
-                  description="Manage academic user roles (Student, Staff, Admin) and account active status."
+                  title="User Directory"
+                  subtitle="Campus role governance and account access controls"
+                  description="Directory management for updating Student, Staff, and Administrator roles and account status is being finalized."
                 />
               </ProtectedRoute>
             }

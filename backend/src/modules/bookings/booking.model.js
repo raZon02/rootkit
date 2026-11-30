@@ -49,6 +49,23 @@ const Booking = sequelize.define(
       type: DataTypes.TIME,
       allowNull: false,
     },
+    requested_equipment: {
+      type: DataTypes.JSONB,
+      allowNull: false,
+      defaultValue: [],
+    },
+    recurrence_group_id: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
+    recurrence_index: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    recurrence_total: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
     status: {
       type: DataTypes.ENUM(...BOOKING_STATUSES),
       allowNull: false,

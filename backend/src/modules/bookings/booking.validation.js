@@ -27,6 +27,23 @@ function isValidCalendarDate(dateStr) {
   );
 }
 
+function addDaysToDate(dateStr, days) {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day + days));
+  const y = utc.getUTCFullYear();
+  const m = String(utc.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(utc.getDate ? utc.getUTCDate() : utc.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function daysBetweenDates(fromDateStr, toDateStr) {
+  const [y1, m1, d1] = fromDateStr.split('-').map(Number);
+  const [y2, m2, d2] = toDateStr.split('-').map(Number);
+  const ms1 = Date.UTC(y1, m1 - 1, d1);
+  const ms2 = Date.UTC(y2, m2 - 1, d2);
+  return Math.round((ms2 - ms1) / (24 * 60 * 60 * 1000));
+}
+
 function normalizeTime(timeStr) {
   if (typeof timeStr !== 'string') return null;
   const trimmed = timeStr.trim();
@@ -34,6 +51,30 @@ function normalizeTime(timeStr) {
   if (!match) return null;
   const [, hh, mm, ss = '00'] = match;
   return `${hh}:${mm}:${ss}`;
+}
+
+function timeToMinutes(timeStr) {
+  const norm = normalizeTime(timeStr);
+  if (!norm) return 0;
+  const [hh, mm] = norm.split(':').map(Number);
+  return hh * 60 + mm;
+}
+
+function normalizeEquipment(input) {
+  if (Array.isArray(input)) {
+    return [...new Set(input.map((item) => String(item).trim()).filter(Boolean))].slice(0, 12);
+  }
+  if (typeof input === 'string') {
+    return [
+      ...new Set(
+        input
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      ),
+    ].slice(0, 12);
+  }
+  return [];
 }
 
 function validateCreateBookingInput(body = {}, now = new Date()) {
@@ -45,6 +86,27 @@ function validateCreateBookingInput(body = {}, now = new Date()) {
   const endTime = normalizeTime(body.end_time);
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const purpose = typeof body.purpose === 'string' ? body.purpose.trim() : '';
+  const requestedEquipment = normalizeEquipment(body.requested_equipment);
+
+  const rawRecurrenceType =
+    typeof body.recurrence_type === 'string'
+      ? body.recurrence_type.trim().toUpperCase()
+      : 'NONE';
+  const recurrenceType = rawRecurrenceType === 'WEEKLY' ? 'WEEKLY' : 'NONE';
+  let occurrences = 1;
+
+  if (rawRecurrenceType !== 'NONE' && rawRecurrenceType !== 'WEEKLY') {
+    errors.recurrence_type = 'Recurrence type must be NONE or WEEKLY';
+  }
+
+  if (recurrenceType === 'WEEKLY') {
+    const parsedOcc = Number(body.occurrences);
+    if (!Number.isInteger(parsedOcc) || parsedOcc < 2 || parsedOcc > 12) {
+      errors.occurrences = 'Weekly bookings require between 2 and 12 occurrences';
+    } else {
+      occurrences = parsedOcc;
+    }
+  }
 
   if (!UUID_REGEX.test(roomId)) {
     errors.room_id = 'A valid room ID is required';
@@ -96,6 +158,9 @@ function validateCreateBookingInput(body = {}, now = new Date()) {
       end_time: endTime,
       title,
       purpose,
+      requested_equipment: requestedEquipment,
+      recurrence_type: recurrenceType,
+      occurrences,
     },
   };
 }
@@ -127,8 +192,13 @@ function validateReviewBookingInput(body = {}) {
 
 module.exports = {
   UUID_REGEX,
+  formatLocalDate,
   normalizeTime,
+  timeToMinutes,
   isValidCalendarDate,
+  addDaysToDate,
+  daysBetweenDates,
+  normalizeEquipment,
   validateCreateBookingInput,
   validateReviewBookingInput,
 };

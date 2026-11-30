@@ -12,11 +12,18 @@ function createBookingController(bookingService) {
         throw new ApiError(400, 'Validation failed', validation.errors);
       }
 
-      const booking = await bookingService.createBooking(req.user.id, validation.data);
+      const result = await bookingService.createBooking(
+        req.user.id,
+        validation.data,
+        req.user.role
+      );
       return res.status(201).json({
         success: true,
-        message: 'Booking request submitted successfully',
-        data: { booking },
+        message:
+          result.bookings.length > 1
+            ? `Submitted ${result.bookings.length} weekly booking requests successfully`
+            : 'Booking request submitted successfully',
+        data: result,
       });
     } catch (err) {
       return next(err);
@@ -42,6 +49,41 @@ function createBookingController(bookingService) {
         success: true,
         data: { bookings },
       });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async function getAlternatives(req, res, next) {
+    try {
+      const alternatives = await bookingService.getAlternatives(req.query);
+      return res.status(200).json({
+        success: true,
+        data: { alternatives },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async function getAnalytics(_req, res, next) {
+    try {
+      const analytics = await bookingService.getAnalytics();
+      return res.status(200).json({
+        success: true,
+        data: analytics,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async function exportCsv(req, res, next) {
+    try {
+      const csv = await bookingService.exportBookingsCsv(req.query);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="campusspace-bookings.csv"');
+      return res.status(200).send(csv);
     } catch (err) {
       return next(err);
     }
@@ -87,6 +129,9 @@ function createBookingController(bookingService) {
     createBooking,
     listMyBookings,
     listAllBookings,
+    getAlternatives,
+    getAnalytics,
+    exportCsv,
     cancelBooking,
     reviewBooking,
   };

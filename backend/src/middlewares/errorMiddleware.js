@@ -21,6 +21,10 @@ function errorHandler(err, _req, res, _next) {
     payload.errors = err.errors;
   }
 
+  if (err.meta && typeof err.meta === 'object') {
+    Object.assign(payload, err.meta);
+  }
+
   res.status(statusCode).json(payload);
 }
 

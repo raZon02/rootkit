@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const ApiError = require('../../utils/ApiError');
 const { Room, ROOM_TYPES, ROOM_STATUSES } = require('./room.model');
+const { isValidCalendarDate, normalizeTime } = require('../bookings/booking.validation');
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,13 +34,54 @@ function createRoomService(RoomModel = Room, BookingModel = null) {
       ];
     }
 
-    return RoomModel.findAll({
+    const hasTimeWindow = Boolean(filters.startTime || filters.endTime);
+    let busyRoomIds = null;
+
+    if (hasTimeWindow) {
+      const targetDate = filters.date ? String(filters.date).trim() : '';
+      const normStart = normalizeTime(filters.startTime);
+      const normEnd = normalizeTime(filters.endTime);
+
+      if (!isValidCalendarDate(targetDate)) {
+        throw new ApiError(400, 'A valid YYYY-MM-DD date is required when filtering by time slot');
+      }
+      if (!normStart || !normEnd) {
+        throw new ApiError(400, 'Valid startTime and endTime (HH:MM) are required');
+      }
+      if (normStart >= normEnd) {
+        throw new ApiError(400, 'endTime must be after startTime');
+      }
+
+      // Only ACTIVE rooms are available to book in a time slot
+      where.status = 'ACTIVE';
+
+      if (BookingModel) {
+        const overlapping = await BookingModel.findAll({
+          where: {
+            booking_date: targetDate,
+            status: 'APPROVED',
+            start_time: { [Op.lt]: normEnd },
+            end_time: { [Op.gt]: normStart },
+          },
+          attributes: ['room_id'],
+        });
+        busyRoomIds = new Set(overlapping.map((b) => b.room_id));
+      }
+    }
+
+    const rooms = await RoomModel.findAll({
       where,
       order: [
         ['building', 'ASC'],
         ['room_number', 'ASC'],
       ],
     });
+
+    if (!busyRoomIds) {
+      return rooms;
+    }
+
+    return rooms.filter((room) => !busyRoomIds.has(room.id));
   }
 
   async function getRoomById(id) {

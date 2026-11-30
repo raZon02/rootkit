@@ -74,12 +74,22 @@ backend/
         │   ├── room.routes.js
         │   ├── room.service.js
         │   └── room.validation.js
-        └── bookings/
-            ├── booking.model.js
-            ├── booking.controller.js
-            ├── booking.routes.js
-            ├── booking.service.js
-            └── booking.validation.js
+        ├── bookings/
+        │   ├── booking.model.js
+        │   ├── booking.controller.js
+        │   ├── booking.routes.js
+        │   ├── booking.service.js
+        │   └── booking.validation.js
+        ├── notifications/
+        │   ├── notification.model.js
+        │   ├── notification.controller.js
+        │   ├── notification.routes.js
+        │   └── notification.service.js
+        └── policies/
+            ├── policy.model.js
+            ├── policy.controller.js
+            ├── policy.routes.js
+            └── policy.service.js
 ```
 
 ### Frontend Structure (`/frontend`)
@@ -97,9 +107,14 @@ frontend/
     ├── index.css
     ├── api/
     │   └── axios.js
+    ├── utils/
+    │   └── icsExport.js
     ├── context/
     │   └── AuthContext.jsx
     ├── components/
+    │   ├── AuthSplitShell.jsx
+    │   ├── BookingVisuals.jsx
+    │   ├── ConfirmDialog.jsx
     │   ├── ProtectedRoute.jsx
     │   ├── StatusBadge.jsx
     │   ├── DashboardLayout.jsx
@@ -112,8 +127,9 @@ frontend/
         ├── RoomsPage.jsx
         ├── MyBookingsPage.jsx
         ├── ApprovalQueuePage.jsx
+        ├── AnalyticsPage.jsx
         ├── UnauthorizedPage.jsx
-        └── PlaceholderPage.jsx  (Replaced in Phase 5)
+        └── PlaceholderPage.jsx  (Replaced when Admin User Directory API is added)
 ```
 
 ---
@@ -189,18 +205,26 @@ frontend/
 | `/api/auth/me` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Returns fresh `req.user` |
 | `/api/users` | `GET` | Yes | `ADMIN` | Lists users (no `password_hash`) |
 | `/api/users/:id` | `PATCH` | Yes | `ADMIN` | *(Phase 5)* Role & `is_active` updates |
-| `/api/rooms` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Browse & filter (`type`, `search`, `minCapacity`, `status`) |
+| `/api/rooms` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Browse & filter (`type`, `search`, `minCapacity`, `status`, `date`+`startTime`+`endTime`) |
 | `/api/rooms/:id` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Get single room details |
 | `/api/rooms/:id/availability` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Approved slots for `?date=YYYY-MM-DD` |
 | `/api/rooms` | `POST` | Yes | `STAFF`, `ADMIN` | Create room (`403` for `STUDENT`) |
 | `/api/rooms/:id` | `PATCH` | Yes | `STAFF`, `ADMIN` | Update room (`403` for `STUDENT`) |
 | `/api/rooms/:id/toggle-status` | `PATCH` | Yes | `STAFF`, `ADMIN` | Flip `ACTIVE` <-> `MAINTENANCE` |
 | `/api/rooms/:id` | `DELETE` | Yes | `STAFF`, `ADMIN` | Delete room (`403` for `STUDENT`) |
-| `/api/bookings` | `POST` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Create booking request (`PENDING`, overlap-checked) |
+| `/api/bookings` | `POST` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Create single/weekly booking request (`PENDING`, policy + overlap-checked, returns `alternatives` on `409`) |
+| `/api/bookings/alternatives` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Find up to 3 free alternative rooms for `?roomId=&date=&startTime=&endTime=` |
 | `/api/bookings/my-requests` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Own requests only (optional `?status=`) |
 | `/api/bookings/:id/cancel` | `PATCH` | Yes | Owner (`PENDING` only) | Cancel own pending request (`403` non-owner, `400` non-pending) |
 | `/api/bookings` | `GET` | Yes | `STAFF`, `ADMIN` | View all requests (`?status=`, `?roomType=`, `?date=`, `?search=`) |
+| `/api/bookings/analytics` | `GET` | Yes | `STAFF`, `ADMIN` | Utilization summary, top rooms, room types & peak hours |
+| `/api/bookings/export.csv` | `GET` | Yes | `STAFF`, `ADMIN` | Formula-safe CSV export of filtered booking requests |
 | `/api/bookings/:id/review` | `PATCH` | Yes | `STAFF`, `ADMIN` | Approve/Reject inside transaction with overlap re-check & `reviewed_by` |
+| `/api/notifications` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | List user notifications & `unreadCount` |
+| `/api/notifications/:id/read` | `PATCH` | Yes | Owner | Mark notification read |
+| `/api/notifications/read-all` | `PATCH` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Mark all user notifications read |
+| `/api/policies` | `GET` | Yes | `STUDENT`, `STAFF`, `ADMIN` | Read active campus booking policies |
+| `/api/policies` | `PATCH` | Yes | `ADMIN` | Update `max_pending_per_user`, `max_duration_minutes`, `max_advance_days` |
 
 ---
 
@@ -276,3 +300,12 @@ VITE_API_URL=http://localhost:5000/api
 - Frontend (`ApprovalQueuePage.jsx`, `DashboardLayout.jsx`, `OverviewPage.jsx`, `App.jsx`) -> Added filterable Approval Queue UI with conflict badges, Approve/Reject modal workflow, live sidebar pending badge sync, and live staff/admin Overview KPI counts.
 - Tests (`backend/tests/phase4.approvals.test.js`) -> Added 6 subtests covering RBAC, queue filters, rejection reason validation, transactional overlap protection, student status/reason sync, and maintenance-room guard.
 - Note: `node`/`npm` is not installed in the current environment, so `node --test` and `vite build` have not yet been executed after Phase 4 edits.
+
+### Extended Features Verification Log (Implementation Complete; Pending Local Node Execution)
+1. **Free Time-Window Room Search (`GET /api/rooms?date=&startTime=&endTime=`)**: Validates calendar date and time range, restricts to `ACTIVE` rooms, excludes rooms with overlapping `APPROVED` bookings, and pre-fills matching slots from [RoomsPage.jsx](file:///Users/razonsapple/ROOTKIT/frontend/src/pages/RoomsPage.jsx).
+2. **Smart Alternative Room Suggestions (`GET /api/bookings/alternatives` & `409` metadata)**: Suggests up to 3 free `ACTIVE` rooms prioritizing matching room type and capacity in [BookingRequestModal.jsx](file:///Users/razonsapple/ROOTKIT/frontend/src/components/BookingRequestModal.jsx) (one-click switch) and [ApprovalQueuePage.jsx](file:///Users/razonsapple/ROOTKIT/frontend/src/pages/ApprovalQueuePage.jsx).
+3. **Recurring Weekly Bookings (`recurrence_type: 'WEEKLY'`, 2–12 weeks)**: Pre-checks all weekly dates for overlaps/policy limits and creates grouped series records (`recurrence_group_id`, `recurrence_index`, `recurrence_total`).
+4. **`.ics` Calendar Export & In-App Notifications (`/api/notifications`)**: Client-side RFC 5545 `.ics` download on approved bookings ([icsExport.js](file:///Users/razonsapple/ROOTKIT/frontend/src/utils/icsExport.js)) plus header notification bell & read state in [DashboardLayout.jsx](file:///Users/razonsapple/ROOTKIT/frontend/src/components/DashboardLayout.jsx).
+5. **Booking Policies & Equipment Requests (`/api/policies`, `requested_equipment`)**: Enforces `max_pending_per_user`, `max_duration_minutes`, and `max_advance_days`, supports equipment selection presets, and provides an Admin policy editor modal.
+6. **Room Utilization Analytics & CSV Export (`/api/bookings/analytics`, `/api/bookings/export.csv`)**: Staff/Admin [AnalyticsPage.jsx](file:///Users/razonsapple/ROOTKIT/frontend/src/pages/AnalyticsPage.jsx) with peak hours chart, space type breakdown, top rooms table, and formula-safe CSV export.
+- Tests (`backend/tests/phase5.features.test.js`) -> Added 6 test groups covering all 6 features.
