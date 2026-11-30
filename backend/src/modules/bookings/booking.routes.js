@@ -7,6 +7,7 @@ function createBookingRouter({ bookingService, authenticate }) {
   const controller = createBookingController(bookingService);
 
   router.get('/', authenticate, authorize('STAFF', 'ADMIN'), controller.listAllBookings);
+  router.get('/schedule', authenticate, controller.listSchedule);
   router.get('/analytics', authenticate, authorize('STAFF', 'ADMIN'), controller.getAnalytics);
   router.get('/export.csv', authenticate, authorize('STAFF', 'ADMIN'), controller.exportCsv);
   router.get('/alternatives', authenticate, controller.getAlternatives);

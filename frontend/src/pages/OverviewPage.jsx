@@ -158,6 +158,12 @@ export default function OverviewPage() {
               {isReviewer ? 'Manage Rooms' : 'Browse Rooms'}
               <ArrowRight className="w-4 h-4" />
             </Link>
+            <Link
+              to="/schedule"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors"
+            >
+              Room Schedule
+            </Link>
             {isStudent && (
               <Link
                 to="/my-bookings"
@@ -172,6 +178,14 @@ export default function OverviewPage() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors"
               >
                 Review Queue
+              </Link>
+            )}
+            {user?.role === 'ADMIN' && (
+              <Link
+                to="/users"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors"
+              >
+                User Directory
               </Link>
             )}
           </div>

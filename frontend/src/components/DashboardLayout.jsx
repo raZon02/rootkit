@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Building2,
   CalendarCheck,
+  CalendarDays,
   ClipboardList,
   BarChart3,
   Users,
@@ -29,6 +30,7 @@ function getNavSections(role, pendingCount = 0) {
         items: [
           { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
           { label: 'Browse Rooms', to: '/rooms', icon: Building2 },
+          { label: 'Room Schedule', to: '/schedule', icon: CalendarDays },
           { label: 'My Bookings', to: '/my-bookings', icon: CalendarCheck },
         ],
       },
@@ -42,6 +44,7 @@ function getNavSections(role, pendingCount = 0) {
         items: [
           { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
           { label: 'Rooms & Schedule', to: '/rooms', icon: Building2 },
+          { label: 'Room Schedule', to: '/schedule', icon: CalendarDays },
           {
             label: 'Approval Queue',
             to: '/approvals',
@@ -60,6 +63,7 @@ function getNavSections(role, pendingCount = 0) {
       items: [
         { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
         { label: 'Rooms & Schedule', to: '/rooms', icon: Building2 },
+        { label: 'Room Schedule', to: '/schedule', icon: CalendarDays },
         {
           label: 'Approval Queue',
           to: '/approvals',

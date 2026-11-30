@@ -66,6 +66,18 @@ function createBookingController(bookingService) {
     }
   }
 
+  async function listSchedule(req, res, next) {
+    try {
+      const schedule = await bookingService.listSchedule(req.query);
+      return res.status(200).json({
+        success: true,
+        data: schedule,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async function getAnalytics(_req, res, next) {
     try {
       const analytics = await bookingService.getAnalytics();
@@ -129,6 +141,7 @@ function createBookingController(bookingService) {
     createBooking,
     listMyBookings,
     listAllBookings,
+    listSchedule,
     getAlternatives,
     getAnalytics,
     exportCsv,

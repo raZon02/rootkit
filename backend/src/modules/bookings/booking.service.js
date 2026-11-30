@@ -752,10 +752,106 @@ function createBookingService(
     return lines.join('\r\n');
   }
 
+  async function listSchedule(filters = {}) {
+    const today = formatLocalDate(new Date());
+    const startDate = String(filters.startDate || filters.date || today).trim();
+    const endDate = String(filters.endDate || startDate).trim();
+
+    if (!isValidCalendarDate(startDate) || !isValidCalendarDate(endDate)) {
+      throw new ApiError(400, 'startDate and endDate must be valid YYYY-MM-DD dates');
+    }
+
+    if (startDate > endDate) {
+      throw new ApiError(400, 'endDate must be on or after startDate');
+    }
+
+    const startUtc = Date.parse(`${startDate}T00:00:00Z`);
+    const endUtc = Date.parse(`${endDate}T00:00:00Z`);
+    const daySpan = Math.round((endUtc - startUtc) / (24 * 60 * 60 * 1000)) + 1;
+    if (daySpan > 31) {
+      throw new ApiError(400, 'Schedule range cannot exceed 31 days');
+    }
+
+    const where = { status: 'APPROVED' };
+
+    const roomIdFilter = filters.roomId || filters.room_id;
+    if (roomIdFilter) {
+      if (!UUID_REGEX.test(String(roomIdFilter).trim())) {
+        throw new ApiError(400, 'Invalid room ID filter');
+      }
+      where.room_id = String(roomIdFilter).trim();
+    }
+
+    const roomTypeFilter = filters.roomType || filters.type;
+    const validRoomType =
+      roomTypeFilter && ROOM_TYPES.includes(roomTypeFilter) ? roomTypeFilter : null;
+
+    if (typeof BookingModel.getAttributes === 'function') {
+      where.booking_date = { [Op.gte]: startDate, [Op.lte]: endDate };
+    }
+
+    const findOptions = {
+      where,
+      order: [
+        ['booking_date', 'ASC'],
+        ['start_time', 'ASC'],
+      ],
+    };
+
+    const include = buildSequelizeIncludes({
+      includeUsers: false,
+      roomType: validRoomType,
+    });
+    if (include) {
+      findOptions.include = include;
+    }
+
+    const bookings = await BookingModel.findAll(findOptions);
+    const hydrated = await Promise.all(
+      bookings.map((item) => attachRelations(item, { includeUsers: false }))
+    );
+
+    const filtered = hydrated
+      .filter((b) => {
+        if (b.status !== 'APPROVED') return false;
+        if (b.booking_date < startDate || b.booking_date > endDate) return false;
+        if (validRoomType && (!b.room || b.room.type !== validRoomType)) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.booking_date !== b.booking_date) {
+          return a.booking_date.localeCompare(b.booking_date);
+        }
+        if (a.start_time !== b.start_time) {
+          return a.start_time.localeCompare(b.start_time);
+        }
+        return String(a.room?.room_number || '').localeCompare(
+          String(b.room?.room_number || '')
+        );
+      })
+      .map((b) => ({
+        id: b.id,
+        room_id: b.room_id,
+        title: b.title,
+        booking_date: b.booking_date,
+        start_time: b.start_time,
+        end_time: b.end_time,
+        status: b.status,
+        room: b.room,
+      }));
+
+    return {
+      startDate,
+      endDate,
+      bookings: filtered,
+    };
+  }
+
   return {
     createBooking,
     listMyBookings,
     listAllBookings,
+    listSchedule,
     cancelBooking,
     reviewBooking,
     getAlternatives,

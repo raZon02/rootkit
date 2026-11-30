@@ -113,7 +113,7 @@ function createInMemoryRoomModel() {
 test('Phase 2 Rooms CRUD, Filters & RBAC Suite', async (t) => {
   const userModel = createInMemoryUserModel();
   const roomModel = createInMemoryRoomModel();
-  const app = createApp({ userModel, roomModel });
+  const app = createApp({ userModel, roomModel, bookingModel: null });
   const request = (_app) => createTestClient(app);
 
   const studentPass = await bcrypt.hash('Student123!', 10);

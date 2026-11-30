@@ -6,10 +6,11 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import OverviewPage from './pages/OverviewPage';
 import RoomsPage from './pages/RoomsPage';
+import SchedulePage from './pages/SchedulePage';
 import MyBookingsPage from './pages/MyBookingsPage';
 import ApprovalQueuePage from './pages/ApprovalQueuePage';
 import AnalyticsPage from './pages/AnalyticsPage';
-import PlaceholderPage from './pages/PlaceholderPage';
+import UsersPage from './pages/UsersPage';
 
 export default function App() {
   return (
@@ -51,6 +52,15 @@ export default function App() {
           />
 
           <Route
+            path="/schedule"
+            element={
+              <ProtectedRoute allowedRoles={['STUDENT', 'STAFF', 'ADMIN']}>
+                <SchedulePage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
             path="/my-bookings"
             element={
               <ProtectedRoute allowedRoles={['STUDENT']}>
@@ -81,11 +91,7 @@ export default function App() {
             path="/users"
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
-                <PlaceholderPage
-                  title="User Directory"
-                  subtitle="Campus role governance and account access controls"
-                  description="Directory management for updating Student, Staff, and Administrator roles and account status is being finalized."
-                />
+                <UsersPage />
               </ProtectedRoute>
             }
           />

@@ -7,6 +7,7 @@ function createUserRouter({ userService, authenticate }) {
   const controller = createUserController(userService);
 
   router.get('/', authenticate, authorize('ADMIN'), controller.listUsers);
+  router.patch('/:id', authenticate, authorize('ADMIN'), controller.updateUser);
 
   return router;
 }
